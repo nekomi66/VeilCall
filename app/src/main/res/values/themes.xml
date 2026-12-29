@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.VeilCall" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/veil_surface_light</item>
+    </style>
+
+    <style name="Theme.VeilCall.ShortcutTrigger" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

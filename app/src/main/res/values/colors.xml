@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="veil_indigo_primary">#FF4F46E5</color>
+    <color name="veil_indigo_dark">#FF1E1B4B</color>
+    <color name="veil_indigo_light">#FF818CF8</color>
+    <color name="veil_teal_secondary">#FF0D9488</color>
+    <color name="veil_teal_light">#FF5EEAD4</color>
+    <color name="veil_amber_tertiary">#FFD96B27</color>
+    <color name="veil_surface_light">#FFF8FAFC</color>
+    <color name="veil_surface_dark">#FF0B0F19</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

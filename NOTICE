@@ -1,0 +1,26 @@
+# Legal Notice & Attribution (GPLv3 Section 5)
+
+**VeilCall (隐铃)**
+Copyright (C) 2026 nekomi66 <https://github.com/nekomi66/VeilCall>
+
+This program is free software distributed under the terms of the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](LICENSE) file in the root of this repository for the full license text.
+
+## Prominent Notice of Modification
+
+In accordance with Section 5(a) of the GNU General Public License v3.0:
+
+- **VeilCall (隐铃)** is a heavily modified, expanded, and rebranded derivative work based on the open-source GPLv3 project **Phony** (originally authored by DDOneApps).
+- Substantially modified and maintained by **nekomi66** in **2026**, including but not limited to:
+  - Package refactoring (`com.nekomi66.veilcall`) and complete brand identity redesign (**隐铃 / VeilCall**)
+  - Full Simplified Chinese localization and Material 3 / Monet UI polish with tactile micro-interactions
+  - Escape scenario presets with built-in templates, custom script management, and automatic post-answer TTS voice playback
+  - Low-power accelerometer shake-to-trigger detection with configurable sensitivity, anti-misfire cooldown, and haptic feedback
+  - Material 3 home screen widget for one-tap immediate or delayed calls
+  - Simulated call history and one-tap redial support
+  - Updated automation broadcast actions (`com.nekomi66.veilcall.TRIGGER`, `com.nekomi66.veilcall.KEY_PRESSED`)
+
+## License Continuity
+
+In accordance with Section 5(c) of the GPLv3, this entire derivative work remains licensed under the **GNU General Public License v3.0**, and the original `LICENSE` file is preserved verbatim.
+
+This program is provided without warranty of any kind, to the extent permitted by applicable law.
