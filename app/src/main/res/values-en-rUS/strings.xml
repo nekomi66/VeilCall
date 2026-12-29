@@ -470,4 +470,16 @@
     <string name="weekday_fri">Fri</string>
     <string name="weekday_sat">Sat</string>
     <string name="weekday_sun">Sun</string>
+
+    <!-- v1.1.0 Toolbox, disguise, and scheduled notification -->
+    <string name="nav_mode_toolbox">Toolbox</string>
+    <string name="disguise_label_calculator">Calculator</string>
+    <string name="disguise_label_notes">Notes</string>
+    <string name="disguise_label_calendar">Calendar</string>
+    <string name="action_random_caller">Random</string>
+    <string name="status_random_caller_applied">Random caller: %1$s (%2$s)</string>
+    <string name="status_disguise_applied">App icon disguised as \"%1$s\"</string>
+    <string name="notif_scheduled_title">VeilCall · Scheduled</string>
+    <string name="notif_scheduled_text">Incoming call scheduled for %1$s</string>
+    <string name="notif_action_cancel">Cancel</string>
 </resources>

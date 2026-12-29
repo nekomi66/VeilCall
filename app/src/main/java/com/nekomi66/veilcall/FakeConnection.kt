@@ -62,6 +62,13 @@ class FakeConnection(
             disconnectWithCause(DisconnectCause.MISSED)
         }
     }
+    private val ambientNoiseEngine = com.nekomi66.veilcall.audio.AmbientNoiseEngine()
+    private val autoHangupHandler = Handler(Looper.getMainLooper())
+    private val autoHangupRunnable = Runnable {
+        if (wasAnswered) {
+            disconnectWithCause(DisconnectCause.REMOTE)
+        }
+    }
     private var wasAnswered = false
     private var snoozeTriggered = false
     private val isEmergencyNumber = PhoneNumberUtils.isEmergencyNumber(callerNumber)
@@ -111,6 +118,8 @@ class FakeConnection(
         }
         maybeStartMicRecording()
         startVoicePlayback()
+        startAmbientNoiseIfEnabled()
+        scheduleAutoHangupIfNeeded()
     }
 
     override fun onReject() {
@@ -212,8 +221,12 @@ class FakeConnection(
 
     private fun disconnectWithCause(code: Int) {
         cancelRingTimeout()
+        autoHangupHandler.removeCallbacks(autoHangupRunnable)
+        ambientNoiseEngine.stop()
         if (!wasAnswered && runtimeOverrides.snoozeEnabled) {
             triggerSnooze()
+        } else if (code != DisconnectCause.CANCELED && !runtimeOverrides.snoozeEnabled) {
+            maybeScheduleFollowUpCall()
         }
         stopAndReleasePlayer()
         shutdownTts()
@@ -236,6 +249,50 @@ class FakeConnection(
         )
         setDisconnected(cause)
         destroy()
+    }
+
+    private fun startAmbientNoiseIfEnabled() {
+        val preset = com.nekomi66.veilcall.audio.AmbientSoundSettings.getPreset(context)
+        val volume = com.nekomi66.veilcall.audio.AmbientSoundSettings.getVolume(context)
+        if (preset != com.nekomi66.veilcall.audio.AmbientSoundPreset.OFF) {
+            ambientNoiseEngine.start(preset, volume, forCallVoice = true)
+        }
+    }
+
+    private fun scheduleAutoHangupIfNeeded() {
+        val seconds = FollowUpCallSettings.getAutoHangupSeconds(context)
+        if (seconds <= 0) return
+        autoHangupHandler.removeCallbacks(autoHangupRunnable)
+        autoHangupHandler.postDelayed(autoHangupRunnable, seconds * 1_000L)
+    }
+
+    private fun maybeScheduleFollowUpCall() {
+        if (!FollowUpCallSettings.isFollowUpEnabled(context)) return
+        if (callerNumber.isBlank()) return
+        val remaining = FollowUpCallSettings.getRemainingFollowUps(context)
+        if (remaining <= 0) return
+        FollowUpCallSettings.setRemainingFollowUps(context, remaining - 1)
+        val delaySeconds = FollowUpCallSettings.getFollowUpDelaySeconds(context)
+        val triggerAt = System.currentTimeMillis() + delaySeconds * 1_000L
+        val providerName = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("provider_name", context.getString(R.string.default_provider_name))
+            .orEmpty()
+        FakeCallAlarmScheduler.scheduleExact(
+            context = context,
+            triggerAtMillis = triggerAt,
+            callerName = callerName,
+            callerNumber = callerNumber,
+            providerName = providerName
+        )
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong("timer_ends_at", triggerAt)
+            .apply()
+        ScheduledCallNotificationHelper.showScheduledNotification(
+            context = context,
+            callerLabel = callerName.ifBlank { callerNumber },
+            triggerAtMillis = triggerAt
+        )
     }
 
     private fun scheduleRingTimeoutIfNeeded() {

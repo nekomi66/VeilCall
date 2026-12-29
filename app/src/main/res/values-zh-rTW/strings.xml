@@ -470,4 +470,16 @@
     <string name="weekday_fri">週五</string>
     <string name="weekday_sat">週六</string>
     <string name="weekday_sun">週日</string>
+
+    <!-- v1.1.0 百寶箱、偽裝與預約通知 -->
+    <string name="nav_mode_toolbox">百寶箱</string>
+    <string name="disguise_label_calculator">計算機</string>
+    <string name="disguise_label_notes">便籤</string>
+    <string name="disguise_label_calendar">日曆</string>
+    <string name="action_random_caller">隨機來電</string>
+    <string name="status_random_caller_applied">已隨機生成來電：%1$s（%2$s）</string>
+    <string name="status_disguise_applied">已切換桌面偽裝為「%1$s」，返回桌面稍候生效</string>
+    <string name="notif_scheduled_title">隱鈴 · 待機提醒</string>
+    <string name="notif_scheduled_text">將於 %1$s 觸發模擬來電</string>
+    <string name="notif_action_cancel">取消預約</string>
 </resources>

@@ -63,6 +63,7 @@ class FakeCallAlarmReceiver : BroadcastReceiver() {
                     .putInt(KEY_ACTIVE_PRESET_SLOT, -1)
                     .apply()
                 QuickTriggerManager.refreshQuickSettingsTiles(context)
+                ScheduledCallNotificationHelper.cancelNotification(context)
                 com.nekomi66.veilcall.widget.VeilCallWidgetProvider.updateAllWidgets(context)
                 val callerName = intent?.getStringExtra(EXTRA_CALLER_NAME).orEmpty()
                 val callerNumber = intent?.getStringExtra(EXTRA_CALLER_NUMBER).orEmpty()

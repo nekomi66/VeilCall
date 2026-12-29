@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Material rounded square warm amber background -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M30,8 L78,8 A22,22 0 0,1 100,30 L100,78 A22,22 0 0,1 78,100 L30,100 A22,22 0 0,1 8,78 L8,30 A22,22 0 0,1 30,8 Z" />
+
+    <!-- Minimalist sticky note sheet with folded bottom-right corner -->
+    <path
+        android:fillColor="#FFFBEB"
+        android:pathData="M32,20 L76,20 A8,8 0 0,1 84,28 L84,72 L68,88 L32,88 A8,8 0 0,1 24,80 L24,28 A8,8 0 0,1 32,20 Z" />
+
+    <!-- Folded corner accent -->
+    <path
+        android:fillColor="#FCD34D"
+        android:pathData="M68,88 L68,76 A4,4 0 0,1 72,72 L84,72 Z" />
+
+    <!-- Title line -->
+    <path
+        android:pathData="M34,35 L64,35"
+        android:strokeColor="#D97706"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.2" />
+
+    <!-- Subtle body text lines -->
+    <path
+        android:pathData="M34,47 L74,47 M34,58 L74,58 M34,69 L58,69"
+        android:strokeColor="#B45309"
+        android:strokeAlpha="0.55"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.2" />
+</vector>

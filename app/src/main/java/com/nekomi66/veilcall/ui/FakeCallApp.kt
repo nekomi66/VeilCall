@@ -46,6 +46,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Phone
@@ -59,6 +60,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,15 +80,18 @@ import androidx.navigation.compose.rememberNavController
 import com.nekomi66.veilcall.FakeCallViewModel
 import com.nekomi66.veilcall.R
 import com.nekomi66.veilcall.ReleaseInfo
+import com.nekomi66.veilcall.ui.components.AddScenarioDialog
 import com.nekomi66.veilcall.ui.screens.AlarmCreateScreen
 import com.nekomi66.veilcall.ui.screens.AlarmOverviewScreen
 import com.nekomi66.veilcall.ui.screens.DashboardScreen
 import com.nekomi66.veilcall.ui.screens.OnboardingScreen
 import com.nekomi66.veilcall.ui.screens.SettingsScreen
+import com.nekomi66.veilcall.ui.screens.ToolboxScreen
 
 private const val ROUTE_ONBOARDING = "onboarding"
 private const val ROUTE_DASHBOARD = "dashboard"
 private const val ROUTE_ALARM = "alarm"
+private const val ROUTE_TOOLBOX = "toolbox"
 private const val ROUTE_ALARM_CREATE = "alarm_create"
 private const val ROUTE_ALARM_EDIT = "alarm_edit/{alarmId}"
 private const val ROUTE_SETTINGS = "settings"
@@ -96,6 +103,7 @@ private fun modeRouteIndex(route: String?): Int? {
     return when (route) {
         ROUTE_DASHBOARD -> 0
         ROUTE_ALARM -> 1
+        ROUTE_TOOLBOX -> 2
         else -> null
     }
 }
@@ -275,6 +283,72 @@ fun FakeCallApp(
                     )
                 }
 
+                composable(route = ROUTE_TOOLBOX) {
+                    var showAddScenarioDialog by rememberSaveable { mutableStateOf(false) }
+                    ToolboxScreen(
+                        scenarios = state.scenarios,
+                        activeScenarioId = state.activeScenarioId,
+                        ambientPreset = state.ambientPreset,
+                        ambientVolume = state.ambientVolume,
+                        isPreviewingAmbient = state.isPreviewingAmbient,
+                        isFollowUpEnabled = state.isFollowUpEnabled,
+                        followUpDelaySeconds = state.followUpDelaySeconds,
+                        followUpMaxCount = state.followUpMaxCount,
+                        autoHangupSeconds = state.autoHangupSeconds,
+                        disguiseMode = state.disguiseMode,
+                        isShakeTriggerEnabled = state.isShakeTriggerEnabled,
+                        onGenerateRandomCaller = { category, triggerNow ->
+                            viewModel.generateRandomCaller(category, triggerImmediately = triggerNow)
+                            if (!triggerNow) {
+                                navController.navigate(ROUTE_DASHBOARD) {
+                                    popUpTo(ROUTE_DASHBOARD) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        },
+                        onApplyScenario = { scenario, triggerNow ->
+                            viewModel.applyScenario(scenario, triggerImmediately = triggerNow)
+                            if (!triggerNow) {
+                                navController.navigate(ROUTE_DASHBOARD) {
+                                    popUpTo(ROUTE_DASHBOARD) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        },
+                        onDeleteScenario = viewModel::deleteCustomScenario,
+                        onAddScenarioClick = { showAddScenarioDialog = true },
+                        onAmbientPresetChange = viewModel::onAmbientPresetChange,
+                        onAmbientVolumeChange = viewModel::onAmbientVolumeChange,
+                        onToggleAmbientPreview = viewModel::toggleAmbientPreview,
+                        onFollowUpEnabledChange = viewModel::onFollowUpEnabledChange,
+                        onFollowUpDelayChange = viewModel::onFollowUpDelayChange,
+                        onFollowUpMaxCountChange = viewModel::onFollowUpMaxCountChange,
+                        onAutoHangupChange = viewModel::onAutoHangupChange,
+                        onDisguiseModeChange = viewModel::onDisguiseModeChange,
+                        onShakeTriggerEnabledChange = viewModel::onShakeTriggerEnabledChange,
+                        onOpenSettings = { navController.navigate(ROUTE_SETTINGS) },
+                        bottomFloatingInset = 88.dp
+                    )
+                    if (showAddScenarioDialog) {
+                        AddScenarioDialog(
+                            onDismiss = { showAddScenarioDialog = false },
+                            onSave = { title, subtitle, category, callerName, callerNumber, delaySeconds, ttsScript ->
+                                viewModel.saveCustomScenario(
+                                    title = title,
+                                    subtitle = subtitle,
+                                    category = category,
+                                    callerName = callerName,
+                                    callerNumber = callerNumber,
+                                    delaySeconds = delaySeconds,
+                                    ttsScript = ttsScript
+                                )
+                            }
+                        )
+                    }
+                }
+
                 composable(route = ROUTE_ALARM_CREATE) {
                     AlarmCreateScreen(
                         viewModel = viewModel,
@@ -324,7 +398,7 @@ fun FakeCallApp(
                 }
             }
 
-            val showModeBar = currentRoute == ROUTE_DASHBOARD || currentRoute == ROUTE_ALARM
+            val showModeBar = currentRoute == ROUTE_DASHBOARD || currentRoute == ROUTE_ALARM || currentRoute == ROUTE_TOOLBOX
             AnimatedVisibility(
                 visible = showModeBar,
                 enter = fadeIn(animationSpec = tween(160, easing = FastOutSlowInEasing)),
@@ -332,7 +406,11 @@ fun FakeCallApp(
                 modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 HomeModeNavigationBar(
-                    selectedRoute = if (currentRoute == ROUTE_ALARM) ROUTE_ALARM else ROUTE_DASHBOARD,
+                    selectedRoute = when (currentRoute) {
+                        ROUTE_ALARM -> ROUTE_ALARM
+                        ROUTE_TOOLBOX -> ROUTE_TOOLBOX
+                        else -> ROUTE_DASHBOARD
+                    },
                     onSelectDashboard = {
                         if (currentRoute != ROUTE_DASHBOARD) {
                             navController.navigate(ROUTE_DASHBOARD) {
@@ -347,6 +425,17 @@ fun FakeCallApp(
                     onSelectAlarm = {
                         if (currentRoute != ROUTE_ALARM) {
                             navController.navigate(ROUTE_ALARM) {
+                                popUpTo(ROUTE_DASHBOARD) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    },
+                    onSelectToolbox = {
+                        if (currentRoute != ROUTE_TOOLBOX) {
+                            navController.navigate(ROUTE_TOOLBOX) {
                                 popUpTo(ROUTE_DASHBOARD) {
                                     saveState = true
                                 }
@@ -445,9 +534,14 @@ private fun UpdateBanner(
 private fun HomeModeNavigationBar(
     selectedRoute: String,
     onSelectDashboard: () -> Unit,
-    onSelectAlarm: () -> Unit
+    onSelectAlarm: () -> Unit,
+    onSelectToolbox: () -> Unit
 ) {
-    val selectedIndex = if (selectedRoute == ROUTE_ALARM) 1 else 0
+    val selectedIndex = when (selectedRoute) {
+        ROUTE_ALARM -> 1
+        ROUTE_TOOLBOX -> 2
+        else -> 0
+    }
 
     Box(
         modifier = Modifier
@@ -457,7 +551,7 @@ private fun HomeModeNavigationBar(
         contentAlignment = Alignment.Center
     ) {
         Surface(
-            modifier = Modifier.widthIn(min = 236.dp, max = 312.dp),
+            modifier = Modifier.widthIn(min = 296.dp, max = 368.dp),
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 2.dp
@@ -467,7 +561,8 @@ private fun HomeModeNavigationBar(
                     .fillMaxWidth()
                     .padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
-                val selectorOffsetTarget = if (selectedIndex == 0) 0.dp else maxWidth / 2
+                val selectorWidth = maxWidth / 3
+                val selectorOffsetTarget = selectorWidth * selectedIndex
                 val selectorOffset by animateDpAsState(
                     targetValue = selectorOffsetTarget,
                     animationSpec = spring(
@@ -476,7 +571,6 @@ private fun HomeModeNavigationBar(
                     ),
                     label = "modeSelectorOffset"
                 )
-                val selectorWidth = maxWidth / 2
 
                 Surface(
                     modifier = Modifier
@@ -501,6 +595,13 @@ private fun HomeModeNavigationBar(
                         icon = Icons.Outlined.Alarm,
                         selected = selectedIndex == 1,
                         onClick = onSelectAlarm
+                    )
+                    ModeSwitchItem(
+                        modifier = Modifier.weight(1f),
+                        label = stringResource(R.string.nav_mode_toolbox),
+                        icon = Icons.Outlined.AutoAwesome,
+                        selected = selectedIndex == 2,
+                        onClick = onSelectToolbox
                     )
                 }
             }

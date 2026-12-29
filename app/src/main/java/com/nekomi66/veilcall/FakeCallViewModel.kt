@@ -21,6 +21,9 @@ import android.telecom.TelecomManager
 import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nekomi66.veilcall.audio.AmbientNoiseEngine
+import com.nekomi66.veilcall.audio.AmbientSoundPreset
+import com.nekomi66.veilcall.audio.AmbientSoundSettings
 import com.nekomi66.veilcall.ivr.IvrConfig
 import com.nekomi66.veilcall.ivr.IvrConfigStore
 import com.nekomi66.veilcall.ivr.IvrNode
@@ -134,7 +137,15 @@ data class FakeCallUiState(
     val callHistory: List<CallHistoryEntry> = emptyList(),
     val isShakeTriggerEnabled: Boolean = false,
     val shakeSensitivity: ShakeSensitivity = ShakeSensitivity.MEDIUM,
-    val shakeCooldownSeconds: Int = 15
+    val shakeCooldownSeconds: Int = 15,
+    val ambientPreset: AmbientSoundPreset = AmbientSoundPreset.OFF,
+    val ambientVolume: Float = 0.35f,
+    val isPreviewingAmbient: Boolean = false,
+    val isFollowUpEnabled: Boolean = false,
+    val followUpDelaySeconds: Int = 20,
+    val followUpMaxCount: Int = 2,
+    val autoHangupSeconds: Int = 0,
+    val disguiseMode: AppDisguiseMode = AppDisguiseMode.DEFAULT
 )
 
 class FakeCallViewModel(application: Application) : AndroidViewModel(application) {
@@ -147,6 +158,7 @@ class FakeCallViewModel(application: Application) : AndroidViewModel(application
     private val ivrStore = IvrConfigStore()
     private val initialIvrKeyBroadcastKeys = IvrKeyPressBroadcastSettings.load(application)
     private val updateChecker = UpdateChecker()
+    private val previewAmbientEngine = AmbientNoiseEngine()
     private val quickTriggerDefaults = QuickTriggerManager.loadDefaults(application)
     private val quickTriggerPresets = QuickTriggerManager.loadPresets(application)
     private val initialAlarmModeItems = AlarmModeRepository.load(application)
@@ -213,7 +225,14 @@ class FakeCallViewModel(application: Application) : AndroidViewModel(application
             callHistory = initialCallHistory,
             isShakeTriggerEnabled = ShakeTriggerSettings.isEnabled(application),
             shakeSensitivity = ShakeTriggerSettings.getSensitivity(application),
-            shakeCooldownSeconds = ShakeTriggerSettings.getCooldownSeconds(application)
+            shakeCooldownSeconds = ShakeTriggerSettings.getCooldownSeconds(application),
+            ambientPreset = AmbientSoundSettings.getPreset(application),
+            ambientVolume = AmbientSoundSettings.getVolume(application),
+            isFollowUpEnabled = FollowUpCallSettings.isFollowUpEnabled(application),
+            followUpDelaySeconds = FollowUpCallSettings.getFollowUpDelaySeconds(application),
+            followUpMaxCount = FollowUpCallSettings.getFollowUpMaxCount(application),
+            autoHangupSeconds = FollowUpCallSettings.getAutoHangupSeconds(application),
+            disguiseMode = AppDisguiseManager.getCurrentMode(application)
         )
     )
     val uiState: StateFlow<FakeCallUiState> = _uiState.asStateFlow()
@@ -1298,6 +1317,8 @@ class FakeCallViewModel(application: Application) : AndroidViewModel(application
         val scenarioSpeaker = activeScenario?.speakerDefault ?: false
         val historySource = activeScenario?.title ?: "手动安排"
 
+        FollowUpCallSettings.resetFollowUpCounter(getApplication())
+
         if (triggerAtMillis <= now + 1_000L) {
             applyRuntimeTtsOverride(scenarioTts, scenarioRepeatTts, scenarioSpeaker)
             val telecomHelper = TelecomHelper(getApplication())
@@ -1310,6 +1331,7 @@ class FakeCallViewModel(application: Application) : AndroidViewModel(application
 
             prefs.edit().remove(KEY_TIMER_ENDS_AT).apply()
             prefs.edit().putInt(KEY_ACTIVE_PRESET_SLOT, -1).apply()
+            ScheduledCallNotificationHelper.cancelNotification(getApplication())
             val updatedHistory = if (triggered) {
                 CallHistoryRepository.recordCall(
                     context = getApplication(),
@@ -1368,6 +1390,11 @@ class FakeCallViewModel(application: Application) : AndroidViewModel(application
             .putLong(KEY_TIMER_ENDS_AT, triggerAtMillis)
             .putInt(KEY_ACTIVE_PRESET_SLOT, -1)
             .apply()
+        ScheduledCallNotificationHelper.showScheduledNotification(
+            context = getApplication(),
+            callerLabel = resolvedName.ifBlank { number },
+            triggerAtMillis = triggerAtMillis
+        )
         _uiState.update {
             it.copy(
                 isTimerRunning = true,
@@ -1424,6 +1451,111 @@ class FakeCallViewModel(application: Application) : AndroidViewModel(application
         if (triggerImmediately) {
             scheduleFakeCall()
         }
+    }
+
+    fun generateRandomCaller(category: RandomCallerCategory, triggerImmediately: Boolean = false) {
+        val generated = RandomCallerGenerator.generate(category)
+        val delaySeconds = if (triggerImmediately) 0 else uiState.value.selectedDelaySeconds
+        prefs.edit()
+            .putString(KEY_CALLER_NAME, generated.name)
+            .putString(KEY_CALLER_NUMBER, generated.number)
+            .putBoolean(KEY_PRIVATE_NUMBER, false)
+            .putString(KEY_CALLER_INPUT_MODE, CallerInputMode.MANUAL.name)
+            .apply()
+        _uiState.update {
+            it.copy(
+                callerName = generated.name,
+                callerNumber = generated.number,
+                isPrivateNumber = false,
+                callerInputMode = CallerInputMode.MANUAL,
+                scheduleKind = ScheduleKind.PRESET,
+                selectedDelaySeconds = delaySeconds,
+                activeScenarioId = null,
+                statusMessage = str(R.string.status_random_caller_applied, generated.name, generated.number)
+            )
+        }
+        if (triggerImmediately) {
+            scheduleFakeCall()
+        }
+    }
+
+    fun onAmbientPresetChange(preset: AmbientSoundPreset) {
+        val app = getApplication<Application>()
+        AmbientSoundSettings.setPreset(app, preset)
+        val wasPreviewing = uiState.value.isPreviewingAmbient
+        if (preset == AmbientSoundPreset.OFF) {
+            previewAmbientEngine.stop()
+            _uiState.update { it.copy(ambientPreset = preset, isPreviewingAmbient = false) }
+        } else {
+            if (wasPreviewing) {
+                previewAmbientEngine.start(preset, uiState.value.ambientVolume, forCallVoice = false)
+            }
+            _uiState.update { it.copy(ambientPreset = preset) }
+        }
+    }
+
+    fun onAmbientVolumeChange(volume: Float) {
+        val app = getApplication<Application>()
+        AmbientSoundSettings.setVolume(app, volume)
+        val clamped = AmbientSoundSettings.getVolume(app)
+        _uiState.update { it.copy(ambientVolume = clamped) }
+        if (uiState.value.isPreviewingAmbient && uiState.value.ambientPreset != AmbientSoundPreset.OFF) {
+            previewAmbientEngine.start(uiState.value.ambientPreset, clamped, forCallVoice = false)
+        }
+    }
+
+    fun toggleAmbientPreview() {
+        val state = uiState.value
+        if (state.isPreviewingAmbient || state.ambientPreset == AmbientSoundPreset.OFF) {
+            previewAmbientEngine.stop()
+            _uiState.update { it.copy(isPreviewingAmbient = false) }
+        } else {
+            previewAmbientEngine.start(state.ambientPreset, state.ambientVolume, forCallVoice = false)
+            _uiState.update { it.copy(isPreviewingAmbient = true) }
+        }
+    }
+
+    fun onFollowUpEnabledChange(enabled: Boolean) {
+        FollowUpCallSettings.setFollowUpEnabled(getApplication(), enabled)
+        _uiState.update { it.copy(isFollowUpEnabled = enabled) }
+    }
+
+    fun onFollowUpDelayChange(seconds: Int) {
+        FollowUpCallSettings.setFollowUpDelaySeconds(getApplication(), seconds)
+        _uiState.update {
+            it.copy(followUpDelaySeconds = FollowUpCallSettings.getFollowUpDelaySeconds(getApplication()))
+        }
+    }
+
+    fun onFollowUpMaxCountChange(count: Int) {
+        FollowUpCallSettings.setFollowUpMaxCount(getApplication(), count)
+        _uiState.update {
+            it.copy(followUpMaxCount = FollowUpCallSettings.getFollowUpMaxCount(getApplication()))
+        }
+    }
+
+    fun onAutoHangupChange(seconds: Int) {
+        FollowUpCallSettings.setAutoHangupSeconds(getApplication(), seconds)
+        _uiState.update {
+            it.copy(autoHangupSeconds = FollowUpCallSettings.getAutoHangupSeconds(getApplication()))
+        }
+    }
+
+    fun onDisguiseModeChange(mode: AppDisguiseMode) {
+        val applied = AppDisguiseManager.applyMode(getApplication(), mode)
+        if (applied) {
+            _uiState.update {
+                it.copy(
+                    disguiseMode = mode,
+                    statusMessage = str(R.string.status_disguise_applied, mode.label)
+                )
+            }
+        }
+    }
+
+    override fun onCleared() {
+        previewAmbientEngine.stop()
+        super.onCleared()
     }
 
     fun saveCustomScenario(
@@ -1515,6 +1647,7 @@ class FakeCallViewModel(application: Application) : AndroidViewModel(application
 
     private fun cancelTimer() {
         FakeCallAlarmScheduler.cancel(getApplication())
+        ScheduledCallNotificationHelper.cancelNotification(getApplication())
         prefs.edit()
             .remove(KEY_TIMER_ENDS_AT)
             .putInt(KEY_ACTIVE_PRESET_SLOT, -1)
